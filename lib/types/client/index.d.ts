@@ -4,7 +4,7 @@ import { type ProviderVisibilityKey } from './locales.ts';
 export type { ProviderVisibilitySectionInjected, ProviderVisibilitySectionProps } from './ProviderVisibilitySection.tsx';
 export type { ProviderVisibilityState } from './store.ts';
 export type { ProviderVisibilityKey } from './locales.ts';
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
     interface LocaleNamespaceMap {
         /** Provider visibility settings copy. */
         'settings.providerVisibility': ProviderVisibilityKey;

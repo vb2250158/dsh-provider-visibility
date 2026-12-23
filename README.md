@@ -1,6 +1,12 @@
 # dsh-provider-visibility
 
-This release requires DSH 0.2.1-rc.3 or later with the public `agent/resolve-model` step-selection event. See [compatibility details](docs/dsh-0.2-compatibility.md).
+This release is verified with DSH 0.4.0-alpha.1 and requires the public `agent/resolve-model` step-selection event. See [compatibility details](docs/dsh-0.2-compatibility.md).
+
+## 0.1.0-rc.8.24
+
+模型列表设置读取宿主模型目录。模型选择器响应目录刷新和可见性修改，停用插件后恢复最新完整目录。模型重定向继续通过原有选择器插槽和配置保存接口操作。
+
+Model list settings read the Host catalog. Selectors apply visibility changes and catalog refreshes, restoring the latest complete catalog when the plugin is disabled. Redirects continue to use the existing picker slot and settings writes.
 
 ## 0.1.0-rc.8.23
 

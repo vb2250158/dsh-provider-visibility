@@ -2,9 +2,9 @@
 
 import * as React from 'react'
 import type { ReactNode } from 'react'
-import type { InjectFace, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
-import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { DEFAULT_HIDDEN_PROVIDERS } from '../provider-visibility-shared.ts'
 import type { ProviderVisibilitySettings } from '../provider-visibility.ts'
 import type { ProviderVisibilityStore } from './store.ts'

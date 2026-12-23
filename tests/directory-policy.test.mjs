@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Context, Service } from '@deepseek-ai/cordis'
+import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { installDirectoryVisibilityPolicy } from '../src/client/directory-policy.ts'
 
 test('real Cordis callers survive policy unload and a second plugin generation', async () => {
   const root = new Context()
   const originalState = { groups: [{ id: 'visible' }, { id: 'hidden' }], failures: [], status: 'ready' }
-  let state = structuredClone(originalState)
-  const directory = { store: { update(fn) { fn(state) } }, async load() { state = structuredClone(originalState); return state } }
+  const store = createSnapshotStore(structuredClone(originalState))
+  const directory = { store, async load() { store.set(structuredClone(originalState)); return store.getSnapshot() } }
   let caller
   class Resolver extends Service {
     constructor(ctx) { super(ctx, 'modelDirectories') }
@@ -23,7 +24,7 @@ test('real Cordis callers survive policy unload and a second plugin generation',
     for (const hidden of ['hidden', 'visible']) {
       const fiber = await root.plugin({
         inject: ['modelDirectories'],
-        apply(ctx) { ctx.effect(() => installDirectoryVisibilityPolicy(ctx.modelDirectories, () => new Set([hidden]))) },
+        apply(ctx) { ctx.effect(() => installDirectoryVisibilityPolicy(ctx.modelDirectories, () => new Set([hidden]), () => () => {})) },
       })
       const resolved = consumer.modelDirectories.directoryFor('fixture')
       assert.equal(caller, consumer.fiber, 'resolver must run in its current caller, not the policy plugin')
@@ -32,7 +33,7 @@ test('real Cordis callers survive policy unload and a second plugin generation',
       assert.equal(Object.hasOwn(target, 'directoryFor'), false)
       assert.equal(Object.getPrototypeOf(target).directoryFor, original)
       assert.equal(directory.load, load)
-      assert.deepEqual(state.groups, originalState.groups)
+      assert.deepEqual(store.getSnapshot().groups, originalState.groups)
       assert.equal(consumer.modelDirectories.directoryFor('fixture'), directory)
       assert.equal(caller, consumer.fiber)
     }
@@ -42,12 +43,39 @@ test('real Cordis callers survive policy unload and a second plugin generation',
 test('a load finishing after disposal leaves its complete catalog intact', async () => {
   let finish
   const pending = new Promise(resolve => { finish = resolve })
-  const directory = { store: { update() { assert.fail('Disposed policy must not write') } }, load: () => pending }
+  const store = createSnapshotStore({ groups: [], failures: [] })
+  const directory = { store, async load() { store.set(await pending); return store.getSnapshot() } }
   const resolver = { directoryFor: () => directory }
-  const dispose = installDirectoryVisibilityPolicy(resolver, () => new Set(['hidden']))
+  const dispose = installDirectoryVisibilityPolicy(resolver, () => new Set(['hidden']), () => () => {})
   const result = resolver.directoryFor('fixture').load()
   dispose()
   const catalog = { groups: [{ id: 'hidden' }], failures: [] }
   finish(catalog)
   assert.equal(await result, catalog)
+})
+
+test('catalog refresh and visibility edits filter open selectors and restore the latest catalog on disposal', () => {
+  const store = createSnapshotStore({ groups: [{ id: 'hidden' }, { id: 'public' }], failures: [], pending: null })
+  const directory = { store }
+  let hidden = new Set(['hidden'])
+  let refreshPolicy
+  const resolver = { directoryFor: () => directory }
+  const dispose = installDirectoryVisibilityPolicy(resolver, () => hidden, refresh => {
+    refreshPolicy = refresh
+    return () => { refreshPolicy = undefined }
+  })
+  resolver.directoryFor('fixture')
+  assert.deepEqual(store.getSnapshot().groups, [{ id: 'public' }])
+
+  const updated = { groups: [{ id: 'public' }, { id: 'hidden' }], failures: [{ id: 'hidden' }], pending: 'selection' }
+  store.set(updated)
+  assert.deepEqual(store.getSnapshot(), { groups: [{ id: 'public' }], failures: [], pending: 'selection' })
+
+  hidden = new Set(['public'])
+  refreshPolicy()
+  assert.deepEqual(store.getSnapshot(), { groups: [{ id: 'hidden' }], failures: [{ id: 'hidden' }], pending: 'selection' })
+
+  dispose()
+  assert.deepEqual(store.getSnapshot(), updated)
+  assert.equal(refreshPolicy, undefined)
 })

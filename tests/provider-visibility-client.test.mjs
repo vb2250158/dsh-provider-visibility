@@ -24,7 +24,7 @@ async function loadClientBundle() {
       if (id === 'react') return {}
       if (id === '@deepseek-ai/cordis') return { symbols }
       if (id === 'react/jsx-runtime') return { jsx: () => null, jsxs: () => null }
-      if (id === '@deepseek-ai/dsh-client-ui-primitives') return { Button: 'DshButton' }
+      if (id === '@deepseek-ai/dsh-client-ui-primitives/client') return { Button: 'DshButton' }
       if (id === '@deepseek-ai/dsh-client-store') return {}
       throw new Error(`Unexpected provider visibility client dependency: ${id}`)
     })
@@ -39,7 +39,7 @@ async function loadClientBundle() {
 
 test('模型下拉设置浏览器模块只请求 DSH 浏览器平台依赖，并加载官方 Button 与自身样式表', async () => {
   const { client, styles } = await loadClientBundle()
-  assert.deepEqual(client.inject, ['slots', 'locale', 'modelDirectories', 'remote', 'remote.session', 'sessions', 'configForms'])
+  assert.deepEqual(client.inject, ['slots', 'locale', 'modelDirectories', 'remote', 'remote:models', 'configForms'])
   assert.doesNotMatch(await readFile(clientBundleFile, 'utf8'), /@deepseek-ai\/schemastery/)
   assert.equal(styles.length, 1)
   assert.match(styles[0].dataset.pluginCss, /ProviderVisibilitySection\.module\.css/)
@@ -50,7 +50,7 @@ test('模型下拉设置浏览器模块只请求 DSH 浏览器平台依赖，并
   assert.match(bundle, /var React = __toESM\(require\("react"\), 1\)/)
   assert.match(bundle, /hooks: \{ snapshot: controller\.store \},\r?\n\s*settings: scope/)
   assert.match(bundle, /target\.directoryFor = directoryFor/)
-  assert.match(bundle, /await ctx\.remote\.session\.modelCatalog\(\)/)
-  assert.match(bundle, /groups: loaded\.groups\.filter/)
+  assert.match(bundle, /await ctx\.remote\.models\.catalog\(\)/)
+  assert.match(bundle, /groups\.filter\(\(group\) => !hidden\.has\(group\.id\)\)/)
   assert.match(bundle, /const models = await this\.loadCatalog\(\)/)
 })

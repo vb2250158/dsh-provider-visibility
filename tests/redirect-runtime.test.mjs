@@ -8,19 +8,48 @@ import { pathToFileURL } from 'node:url'
 const output = resolve('.tmp-tests/redirect-runtime.mjs')
 await mkdir('.tmp-tests', { recursive: true })
 await build({
-  stdin: { contents: `export * from './src/redirect-runtime.ts'; export * from './src/redirect-rules.ts'; export * from './src/redirect-history.ts'; export * from './src/provider-visibility.ts'; export { Session, default as SessionStore } from '@deepseek-ai/dsh-session'; export { createMessage, createUserMessage, LlmAdapter, default as LlmRuntime } from '@deepseek-ai/dsh-llm'; export { Context } from '@deepseek-ai/cordis'; export { default as SystemPrompt } from '@deepseek-ai/dsh-system-prompt'; export { default as ToolRuntime } from '@deepseek-ai/dsh-tools'; export { default as AgentRegistry } from '@deepseek-ai/dsh-agent'; export { default as AgentLoop } from '@deepseek-ai/dsh-agent-loop'; export { default as SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'; export { AgentModel, modelSelectionProjectionDefinition } from '@deepseek-ai/dsh-agent'; export * as NativeExecutor from '@deepseek-ai/dsh-tool-executor-native'; export { defineTool } from '@deepseek-ai/dsh-tools';`, resolveDir: process.cwd(), loader: 'ts' },
+  stdin: {
+    contents: `
+      export * from './src/redirect-runtime.ts'
+      export * from './src/redirect-rules.ts'
+      export * from './src/redirect-history.ts'
+      export * from './src/provider-visibility.ts'
+      export { SessionId } from '@deepseek-ai/dsh-session'
+      export { createMessage, createUserMessage, LlmAdapter } from '@deepseek-ai/dsh-llm'
+      export { Context } from '@deepseek-ai/cordis'
+      export { AgentModel, modelSelectionProjectionDefinition } from '@deepseek-ai/dsh-agent'
+      export { defineTool } from '@deepseek-ai/dsh-tools'
+      export { createUnpublishedSession, MemorySessionDataService, mountAgentLoopTestDependencies,
+        mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
+    `,
+    resolveDir: process.cwd(), loader: 'ts',
+  },
   outfile: output, bundle: true, platform: 'node', format: 'esm', packages: 'bundle', target: 'es2022',
+  banner: { js: "import { createRequire as createRedirectTestRequire } from 'node:module'; const require = createRedirectTestRequire(import.meta.url);" },
   ...(process.env.DSH_SOURCE_ROOT ? { tsconfig: resolve(process.env.DSH_SOURCE_ROOT, 'tsconfig.base.json') } : {}),
 })
-const { installRedirects, redirectRoute, validateRedirectRules, foldRedirectHistory, runningRedirectProjection, ProviderVisibilitySettingsSchema, Session, createMessage,
-  AgentModel, modelSelectionProjectionDefinition, NativeExecutor, defineTool, Context, SessionStore, SystemPrompt, ToolRuntime, AgentRegistry, AgentLoop, SessionProjectionRegistry, LlmRuntime, LlmAdapter, createUserMessage,
+const {
+  installRedirects, redirectRoute, validateRedirectRules, foldRedirectHistory, runningRedirectProjection,
+  ProviderVisibilitySettingsSchema, createMessage, AgentModel, modelSelectionProjectionDefinition, defineTool,
+  Context, LlmAdapter, createUserMessage, SessionId, createUnpublishedSession, MemorySessionDataService,
+  mountAgentLoopTestDependencies, mountAgentLoopTestHarness,
 } = await import(pathToFileURL(output))
+
+async function sessionFixture(id, seed = []) {
+  const ctx = new Context()
+  await ctx.plugin(MemorySessionDataService)
+  try {
+    return await createUnpublishedSession(ctx, { id: SessionId(id), seed })
+  } finally {
+    await ctx.fiber.dispose()
+  }
+}
 const source = { provider: 'subscription', model: 'model-a' }
 const target = { provider: 'api', model: 'model-b' }
 const rule = { sourceProvider: source.provider, sourceModel: source.model, targetProvider: target.provider, targetModel: target.model }
 
-test('运行中重定向记录绑定当前步骤，下一步清除旧通知', () => {
-  const session = Session.create('running-redirect', [])
+test('运行中重定向记录绑定当前步骤，下一步清除旧通知', async () => {
+  const session = await sessionFixture('running-redirect')
   session.append('step/start', { turn: 2, step: 1 })
   session.append('user/message', createUserMessage({ content: [{ type: 'text', text: JSON.stringify({ version: 1, from: source, to: target }) }], source: { kind: 'plugin:dsh-provider-visibility', form: 'notice', summary: 'redirect' } }), { surfaceOp: 'append' })
   let state = runningRedirectProjection.init()
@@ -33,7 +62,7 @@ test('运行中重定向记录绑定当前步骤，下一步清除旧通知', ()
 
 function eventsOf(session) { return Array.from({ length: session.seq }, (_, index) => session.eventAt(index)) }
 async function fixture(seed = [], modelResolutionVersion = 1) {
-  const session = Session.create('test-redirect', seed)
+  const session = await sessionFixture('test-redirect', seed)
   const options = { ...source }
   const readSelection = () => eventsOf(session).reduce(modelSelectionProjectionDefinition.apply, modelSelectionProjectionDefinition.init())
   const agent = { session, model: new AgentModel(readSelection, session, options) }
@@ -126,7 +155,7 @@ test('历史尾注只标记实际返回的目标模型；改选择、重载与�
   f.session.append('step/start', { turn: 2, step: 1 })
   const other = createMessage({ role: 'assistant', content: [{ type: 'text', text: 'next' }], source: { kind: 'model', ...source } })
   f.session.append('assistant/message', { turn: 2, step: 1, stream: [], message: other }, { surfaceOp: 'append' })
-  const replay = Session.create('replayed', JSON.parse(JSON.stringify(eventsOf(f.session))))
+  const replay = await sessionFixture('replayed', JSON.parse(JSON.stringify(eventsOf(f.session))))
   const history = eventsOf(replay).reduce(foldRedirectHistory, { current: null, messages: {} })
   assert.deepEqual(history.messages[message.id], { version: 1, from: source, to: target })
   assert.equal(history.messages[other.id], undefined)
@@ -134,7 +163,7 @@ test('历史尾注只标记实际返回的目标模型；改选择、重载与�
   assert.equal(snapshot, (await readFile(new URL('./fixtures/redirect-history.txt', import.meta.url), 'utf8')).replaceAll('\r\n', '\n'))
 })
 
-test('真实 rc3 ReactLoopAgent 的工具、提示词、请求头和回复使用同一有效选择', async (t) => {
+test('真实 ReactLoopAgent 的工具、提示词、请求头和回复使用同一有效选择', async (t) => {
   const requests = []
   class Adapter extends LlmAdapter {
     async resolveModel(provider, model) { return { provider, id: model, name: model } }
@@ -148,18 +177,31 @@ test('真实 rc3 ReactLoopAgent 的工具、提示词、请求头和回复使用
   }
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
-  for (const plugin of [LlmRuntime, SessionStore, SessionProjectionRegistry, SystemPrompt, ToolRuntime, AgentRegistry]) await ctx.plugin(plugin)
-  await ctx.plugin(NativeExecutor)
-  await ctx.plugin(AgentLoop, { agents: [] })
+  await mountAgentLoopTestDependencies(ctx)
+  const harness = await mountAgentLoopTestHarness(ctx)
   ctx.llm.registerAdapter(['subscription', 'api'], new Adapter())
   let rules = [rule]
   await installRedirects(ctx, () => rules)
   const toolSelections = [], promptSelections = []
-  ctx.tools.register(defineTool({ name: 'target_only', description: 'Target-only fixture tool', parameters: {},
+  const selected = new WeakMap()
+  ctx.on('agent/resolve-model', async ({ agent }, next) => {
+    const effective = await next()
+    selected.set(agent, effective)
+    return effective
+  }, { prepend: true })
+  const targetOnly = defineTool({ name: 'target_only', description: 'Target-only fixture tool', parameters: {},
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] }, execute: async () => 'ok',
-  }), { when: ({ modelSelection }) => { toolSelections.push(modelSelection); return modelSelection.provider === target.provider } })
+  })
+  ctx.tools.include({
+    get: (name, agent) => name === targetOnly.name && selected.get(agent)?.provider === target.provider ? targetOnly : undefined,
+    getAll(agent) {
+      const selection = selected.get(agent)
+      if (selection !== undefined) toolSelections.push(selection)
+      return selection?.provider === target.provider ? [targetOnly] : []
+    },
+  })
   ctx.on('system-prompt/assemble', async (_assembly, context, next) => { promptSelections.push(context.modelSelection); return next() })
-  const agent = await ctx.agentLoop.create('loop-redirect', source)
+  const agent = await harness.create(SessionId('loop-redirect'), source)
   assert.equal(agent.constructor.name, 'ReactLoopAgent')
   const errors = []
   ctx.on('agent/error', ({ error }) => errors.push(error.message))
@@ -187,6 +229,7 @@ test('真实 rc3 ReactLoopAgent 的工具、提示词、请求头和回复使用
   assert.equal(requests[1].model, 'model-a')
   assert.deepEqual(agent.model.current(), source)
   assert.deepEqual(promptSelections[1], source)
+  assert.deepEqual(toolSelections.at(-1), source)
   assert.deepEqual(requests[1].tools, undefined)
 })
 

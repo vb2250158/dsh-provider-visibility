@@ -1,6 +1,6 @@
 /** Settings page that controls provider visibility in model selectors. */
 import type { ReactNode } from 'react';
-import type { InjectFace, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots';
+import type { InjectFace, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client';
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client';
 import type { ProviderVisibilitySettings } from '../provider-visibility.ts';
 import type { ProviderVisibilityStore } from './store.ts';

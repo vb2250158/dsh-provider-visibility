@@ -1,8 +1,9 @@
 import type { ModelDirectoryResolver } from '@deepseek-ai/dsh-client-ui-model-selection/client';
 /**
- * Filter model directories while preserving Cordis's calling context and restore every owned method on disposal.
+ * Keep the selector's observable model directory filtered and restore complete catalogs on disposal.
  * @param resolver - Traceable model-directory service.
  * @param hiddenProviders - Current visibility policy.
- * @returns Disposer for this generation's resolver and directory-load methods.
+ * @param subscribe - Observe changes to the durable policy.
+ * @returns Disposer for this generation's resolver wrapper and subscriptions.
  */
-export declare function installDirectoryVisibilityPolicy(resolver: ModelDirectoryResolver, hiddenProviders: () => ReadonlySet<string>): () => void;
+export declare function installDirectoryVisibilityPolicy(resolver: ModelDirectoryResolver, hiddenProviders: () => ReadonlySet<string>, subscribe: (refresh: () => void) => () => void): () => void;

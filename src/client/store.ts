@@ -1,6 +1,6 @@
 /** Browser-side projection of the current session's model selector directory. */
 
-import type { ModelCatalog } from '@deepseek-ai/dsh-api-remotes/client'
+import type { ModelDirectoryState } from '@deepseek-ai/dsh-client-ui-model-selection/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 
 /** Page load state. */
@@ -9,7 +9,7 @@ export interface ProviderVisibilityState {
   error: string | null
   /** Provider entries currently rendered by the model selector. */
   providers: readonly ProviderVisibilityProvider[]
-  groups: ModelCatalog['groups']
+  groups: ModelDirectoryState['groups']
 }
 
 /** One provider projected from a model selector group. */
@@ -37,7 +37,7 @@ export class ProviderVisibilityStore {
 
   private generation = 0
 
-  constructor(private readonly loadCatalog: () => Promise<ModelCatalog>) {}
+  constructor(private readonly loadCatalog: () => Promise<Pick<ModelDirectoryState, 'groups'>>) {}
 
   /** Load the same provider groups rendered by the current session's model selector. */
   async load(): Promise<void> {

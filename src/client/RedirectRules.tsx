@@ -1,23 +1,24 @@
 /** 重定向规则编辑器；模型下拉由模型选择插件提供。 */
 import * as React from 'react'
-import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { ModelCatalog, ModelSelection } from '@deepseek-ai/dsh-api-remotes/client'
-import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { ModelSelection } from '@deepseek-ai/dsh-api-remotes/client'
+import type { ModelDirectoryState } from '@deepseek-ai/dsh-client-ui-model-selection/client'
+import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { validateRedirectRules, type RedirectRule } from '../redirect-rules.ts'
 import type { ProviderVisibilityKey } from './locales.ts'
 import styles from './ProviderVisibilitySection.module.css'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface SlotMap {
     'settings.model-redirect.picker': {
       kind: 'single'; scope: 'root'
-      owner: { groups: ModelCatalog['groups']; current: ModelSelection | null; locked: boolean; select: (selection: ModelSelection) => void }
+      owner: { groups: ModelDirectoryState['groups']; current: ModelSelection | null; locked: boolean; select: (selection: ModelSelection) => void }
     }
   }
 }
 
 interface Props extends PropsRenderSlots<'settings.model-redirect.picker'> {
-  groups: ModelCatalog['groups']
+  groups: ModelDirectoryState['groups']
   rules: readonly RedirectRule[]
   writable: boolean
   save: (rules: RedirectRule[]) => Promise<void>
@@ -25,7 +26,7 @@ interface Props extends PropsRenderSlots<'settings.model-redirect.picker'> {
 }
 
 /** 以提供商和模型的目录显示名称呈现规则，缺失目录时保留 id。 */
-export function routeName(groups: ModelCatalog['groups'], provider: string, model?: string): string {
+export function routeName(groups: ModelDirectoryState['groups'], provider: string, model?: string): string {
   const group = groups.find(group => group.id === provider)
   return model === undefined ? group?.name ?? provider
     : `${group?.models.find(entry => entry.id === model)?.name ?? model} · ${group?.name ?? provider}`

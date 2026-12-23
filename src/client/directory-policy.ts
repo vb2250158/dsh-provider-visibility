@@ -1,65 +1,86 @@
 /** Provider filtering owned by one client plugin generation. */
 import { symbols } from '@deepseek-ai/cordis'
-import type { ModelDirectory, ModelDirectoryResolver, ModelDirectoryState } from '@deepseek-ai/dsh-client-ui-model-selection/client'
+import type { ModelDirectory, ModelDirectoryResolver } from '@deepseek-ai/dsh-client-ui-model-selection/client'
 
-interface PatchedDirectory {
-  readonly descriptor: PropertyDescriptor | undefined
-  readonly load: ModelDirectory['load']
-  latest?: ModelDirectoryState
+interface DirectoryPolicy {
+  refresh: () => void
+  dispose: () => void
+}
+
+function observeDirectory(directory: ModelDirectory, hiddenProviders: () => ReadonlySet<string>): DirectoryPolicy {
+  const { store } = directory
+  let { groups, failures } = store.getSnapshot()
+  let visibleGroups = groups
+  let visibleFailures = failures
+
+  const refresh = (): void => {
+    const snapshot = store.getSnapshot()
+    if (snapshot.groups !== visibleGroups) groups = snapshot.groups
+    if (snapshot.failures !== visibleFailures) failures = snapshot.failures
+    const hidden = hiddenProviders()
+    const nextGroups = groups.filter(group => !hidden.has(group.id))
+    const nextFailures = failures.filter(failure => !hidden.has(failure.id))
+    visibleGroups = nextGroups.length === groups.length ? groups : nextGroups
+    visibleFailures = nextFailures.length === failures.length ? failures : nextFailures
+    if (snapshot.groups !== visibleGroups || snapshot.failures !== visibleFailures) {
+      store.set({ ...snapshot, groups: visibleGroups, failures: visibleFailures })
+    }
+  }
+  const unsubscribe = store.subscribe(() => {
+    const snapshot = store.getSnapshot()
+    if (snapshot.groups !== visibleGroups || snapshot.failures !== visibleFailures) refresh()
+  })
+  refresh()
+  return {
+    refresh,
+    dispose: () => {
+      unsubscribe()
+      const snapshot = store.getSnapshot()
+      if (snapshot.groups !== groups || snapshot.failures !== failures) {
+        store.set({ ...snapshot, groups, failures })
+      }
+    },
+  }
 }
 
 /**
- * Filter model directories while preserving Cordis's calling context and restore every owned method on disposal.
+ * Keep the selector's observable model directory filtered and restore complete catalogs on disposal.
  * @param resolver - Traceable model-directory service.
  * @param hiddenProviders - Current visibility policy.
- * @returns Disposer for this generation's resolver and directory-load methods.
+ * @param subscribe - Observe changes to the durable policy.
+ * @returns Disposer for this generation's resolver wrapper and subscriptions.
  */
 export function installDirectoryVisibilityPolicy(
   resolver: ModelDirectoryResolver,
   hiddenProviders: () => ReadonlySet<string>,
+  subscribe: (refresh: () => void) => () => void,
 ): () => void {
   const target = (resolver as ModelDirectoryResolver & { [symbols.original]?: ModelDirectoryResolver })[symbols.original] ?? resolver
   const descriptor = Object.getOwnPropertyDescriptor(target, 'directoryFor')
   const original = target.directoryFor
-  const patched = new WeakMap<ModelDirectory, PatchedDirectory>()
+  const patched = new WeakMap<ModelDirectory, DirectoryPolicy>()
   const directories = new Set<WeakRef<ModelDirectory>>()
   const collected = new FinalizationRegistry<WeakRef<ModelDirectory>>(ref => directories.delete(ref))
-  let active = true
 
   function directoryFor(this: ModelDirectoryResolver, sessionId: Parameters<ModelDirectoryResolver['directoryFor']>[0]): ModelDirectory {
     const directory = original.call(this, sessionId)
-    if (!active || patched.has(directory)) return directory
-    const originalLoad = directory.load
-    const entry: PatchedDirectory = {
-      descriptor: Object.getOwnPropertyDescriptor(directory, 'load'),
-      async load(this: ModelDirectory) {
-        const loaded = await originalLoad.call(this)
-        if (!active) return loaded
-        entry.latest = { ...loaded, groups: [...loaded.groups], failures: [...loaded.failures] }
-        const hidden = hiddenProviders()
-        const filtered = {
-          ...loaded,
-          groups: loaded.groups.filter(group => !hidden.has(group.id)),
-          failures: loaded.failures.filter(failure => !hidden.has(failure.id)),
-        }
-        directory.store.update(state => {
-          state.groups = [...filtered.groups]
-          state.failures = [...filtered.failures]
-        })
-        return filtered
-      },
-    }
-    patched.set(directory, entry)
+    if (patched.has(directory)) return directory
+    patched.set(directory, observeDirectory(directory, hiddenProviders))
     const ref = new WeakRef(directory)
     directories.add(ref)
     collected.register(directory, ref, ref)
-    directory.load = entry.load
     return directory
   }
 
   target.directoryFor = directoryFor
+  const unsubscribe = subscribe(() => {
+    for (const ref of directories) {
+      const directory = ref.deref()
+      if (directory !== undefined) patched.get(directory)?.refresh()
+    }
+  })
   return () => {
-    active = false
+    unsubscribe()
     if (target.directoryFor === directoryFor) {
       if (descriptor === undefined) Reflect.deleteProperty(target, 'directoryFor')
       else Object.defineProperty(target, 'directoryFor', descriptor)
@@ -67,16 +88,7 @@ export function installDirectoryVisibilityPolicy(
     for (const ref of directories) {
       collected.unregister(ref)
       const directory = ref.deref()
-      if (directory === undefined) continue
-      const entry = patched.get(directory)
-      if (entry === undefined || directory.load !== entry.load) continue
-      if (entry.descriptor === undefined) Reflect.deleteProperty(directory, 'load')
-      else Object.defineProperty(directory, 'load', entry.descriptor)
-      const latest = entry.latest
-      if (latest !== undefined) directory.store.update(state => {
-        state.groups = [...latest.groups]
-        state.failures = [...latest.failures]
-      })
+      if (directory !== undefined) patched.get(directory)?.dispose()
     }
     directories.clear()
   }

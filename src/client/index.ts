@@ -19,7 +19,7 @@ export type { ProviderVisibilitySectionInjected, ProviderVisibilitySectionProps 
 export type { ProviderVisibilityState } from './store.ts'
 export type { ProviderVisibilityKey } from './locales.ts'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Provider visibility settings copy. */
     'settings.providerVisibility': ProviderVisibilityKey
@@ -29,7 +29,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 const NS = 'settings.providerVisibility'
 
 /** Browser services required by this plugin. */
-export const inject = ['slots', 'locale', 'modelDirectories', 'remote', 'remote.session', 'sessions', 'configForms']
+export const inject = ['slots', 'locale', 'modelDirectories', 'remote', 'remote:models', 'configForms']
 
 function hiddenProvidersOf(value: ProviderVisibilitySettings | undefined): Set<string> {
   return new Set(value?.hiddenProviders ?? [])
@@ -45,9 +45,9 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => projection.dispose, 'ui-provider-visibility: decoded configuration values')
   const scope = projection.form
   const hiddenProviders = (): ReadonlySet<string> => hiddenProvidersOf(scope.getSnapshot().value)
-  ctx.effect(() => installDirectoryVisibilityPolicy(ctx.modelDirectories, hiddenProviders), 'ui-provider-visibility: provider directory policy')
+  ctx.effect(() => installDirectoryVisibilityPolicy(ctx.modelDirectories, hiddenProviders, refresh => scope.subscribe(refresh)), 'ui-provider-visibility: provider directory policy')
   const controller = new ProviderVisibilityStore(async () => {
-    const response = await ctx.remote.session.modelCatalog()
+    const response = await ctx.remote.models.catalog()
     if (!response.ok) throw new Error(response.error.message)
     return response.value
   })
@@ -59,7 +59,7 @@ export function apply(ctx: ClientContext): void {
     else hidden.add(provider)
     if (!await scope.set('hiddenProviders', [...hidden].sort())) throw new Error(t('saveFailed'))
   }
-  const t = ctx.locale.bind(NS) as ProviderVisibilitySectionInjected['t']
+  const t = ctx.locale.bind(NS)
   const injected = (): ProviderVisibilitySectionInjected => ({
     controller,
     hooks: { snapshot: controller.store },
@@ -76,9 +76,11 @@ export function apply(ctx: ClientContext): void {
       if (controller.store.getSnapshot().status !== 'idle') void controller.load()
     }
     const disposers = [
-      ctx.sessions.list.subscribe(refresh),
       scope.subscribe(refresh),
       ctx.remote.$on('llm/adapters-updated', refresh),
+      ctx.remote.$on('llm/models-updated', refresh),
+      ctx.remote.$on('credentials/record-updated', refresh),
+      ctx.remote.$on('credentials/reference-updated', refresh),
       ctx.remote.$on('settings/document-updated', refresh),
       ctx.on('connection/reset', refresh),
     ]
