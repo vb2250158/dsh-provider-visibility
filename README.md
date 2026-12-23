@@ -2,6 +2,12 @@
 
 This release is verified with DSH 0.4.0-alpha.1 and requires the public `agent/resolve-model` step-selection event. See [compatibility details](docs/dsh-0.2-compatibility.md).
 
+## 0.1.0-rc.8.25
+
+插件安装清单新增 Cordis 4.2.2-alpha.3、Schemastery 3.20.2-alpha.3，保留原版本范围。
+
+The plugin manifest now accepts Cordis 4.2.2-alpha.3, Schemastery 3.20.2-alpha.3. Previous version ranges remain in the manifest.
+
 ## 0.1.0-rc.8.24
 
 模型列表设置读取宿主模型目录。模型选择器响应目录刷新和可见性修改，停用插件后恢复最新完整目录。模型重定向继续通过原有选择器插槽和配置保存接口操作。

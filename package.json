@@ -1,7 +1,7 @@
 {
   "name": "dsh-provider-visibility",
   "description": "Provider visibility policy and Model list settings page",
-  "version": "0.1.0-rc.8.24",
+  "version": "0.1.0-rc.8.25",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/types/index.d.ts",
@@ -44,7 +44,7 @@
     "zod": "4.6.6"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": ">=4.0.5-alpha.1 <5.0.0 || 4.2.2-alpha.1",
+    "@deepseek-ai/cordis": ">=4.0.5-alpha.1 <5.0.0 || 4.2.2-alpha.1 || 4.2.2-alpha.3",
     "@deepseek-ai/dsh-agent": ">=0.2.1-rc.3 <0.3.0 || 0.4.0-alpha.1",
     "@deepseek-ai/dsh-agent-loop": ">=0.2.1-rc.3 <0.3.0 || 0.4.0-alpha.1",
     "@deepseek-ai/dsh-api-remotes": ">=0.2.1-alpha.1 <0.3.0 || 0.4.0-alpha.1",
@@ -63,7 +63,7 @@
     "@deepseek-ai/dsh-llm": ">=0.2.1-alpha.1 <0.3.0 || 0.4.0-alpha.1",
     "@deepseek-ai/dsh-session-projection": ">=0.2.1-alpha.1 <0.3.0 || 0.4.0-alpha.1",
     "@deepseek-ai/dsh-settings": ">=0.2.1-alpha.1 <0.3.0 || 0.4.0-alpha.1",
-    "@deepseek-ai/schemastery": ">=3.18.5-alpha.1 <4.0.0 || 3.20.2-alpha.1",
+    "@deepseek-ai/schemastery": ">=3.18.5-alpha.1 <4.0.0 || 3.20.2-alpha.1 || 3.20.2-alpha.3",
     "react": "^18.2.0 || 19.3.1"
   },
   "files": [
