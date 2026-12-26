@@ -1,6 +1,12 @@
 # dsh-provider-visibility
 
-This release is verified with DSH 0.4.0-alpha.1 and requires the public `agent/resolve-model` step-selection event. See [compatibility details](docs/dsh-0.2-compatibility.md).
+This release targets DSH 0.4.0-alpha.2 and requires the public `agent/resolve-model` step-selection event. See [compatibility details](docs/dsh-0.2-compatibility.md).
+
+## 0.1.0-rc.8.26
+
+安装清单增加对 DSH 0.4.0-alpha.2、Cordis 4.2.2-alpha.4、Schemastery 3.20.2-alpha.4 的支持，原有版本范围保持不变。
+
+The manifest adds support for DSH 0.4.0-alpha.2, Cordis 4.2.2-alpha.4, Schemastery 3.20.2-alpha.4 and retains the previous version ranges.
 
 ## 0.1.0-rc.8.25
 
