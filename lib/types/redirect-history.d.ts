@@ -1,4 +1,4 @@
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
     interface MessageSourceMap {
         'plugin:dsh-provider-visibility': {
             readonly kind: 'plugin:dsh-provider-visibility';

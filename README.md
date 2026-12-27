@@ -1,6 +1,8 @@
 # dsh-provider-visibility
 
-This release targets DSH 0.4.0-alpha.2 and requires the public `agent/resolve-model` step-selection event. See [compatibility details](docs/dsh-0.2-compatibility.md).
+Version 0.1.0-rc.8.26 targets DSH 0.4.0-alpha.2 and requires the public `agent/resolve-model` step-selection event. See [compatibility details](docs/dsh-0.2-compatibility.md).
+
+The redirect notice source uses the public `@deepseek-ai/dsh-llm/types` type entry. / 重定向通知来源使用公开的 `@deepseek-ai/dsh-llm/types` 类型入口。
 
 ## 0.1.0-rc.8.26
 
@@ -103,3 +105,5 @@ The plugin list shows **Model visibility** in English and **模型列表** in Ch
 在插件列表中点击本插件进入详情页，即可使用原有配置和操作界面；设置菜单不再重复显示该插件入口。
 
 The icon uses a centered 36 × 36 viewBox to leave more space around the artwork inside the plugin icon frame.
+
+> 0.1.0-rc.8.27 的兼容目标为 DSH 0.4.0-rc.1（上游 a27af8b2726eccfcbdbffc1c79b5100248bb81bc）；测试与部署结果待单独确认。
