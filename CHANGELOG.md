@@ -1,3 +1,8 @@
+## 0.1.0-rc.8.28 (2026-12-29)
+
+- 扩展兼容范围，新增 Cordis 4.3.1-alpha.1、DSH 0.4.1-alpha.1、Schemastery 3.21.1-alpha.1。
+- Add Cordis 4.3.1-alpha.1, DSH 0.4.1-alpha.1, Schemastery 3.21.1-alpha.1 to the supported version ranges.
+
 ## 0.1.0-rc.8.27 (2026-12-26)
 
 - 模型重定向通知来源的类型扩展改用 LLM 公开类型入口。
